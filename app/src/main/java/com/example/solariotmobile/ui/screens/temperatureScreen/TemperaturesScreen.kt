@@ -13,8 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawWithCache
@@ -23,27 +23,36 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.solariotmobile.data.AggregationType
 import com.example.solariotmobile.data.ReadingDeviceName
 import com.example.solariotmobile.data.TemperatureDto
+import com.example.solariotmobile.viewmodel.LastTemperaturesUiState
 import com.example.solariotmobile.viewmodel.LastTemperaturesViewModel
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 
+/**
+ * Live temperatures screen. The SSE stream is open only while this screen is visible:
+ * [collectAsStateWithLifecycle] stops collecting in the background and the ViewModel closes
+ * the connection 5 s later (it survives rotations).
+ */
 @Composable
-fun TemperaturesScreen(viewModel: LastTemperaturesViewModel = hiltViewModel()) {
-    
-    val loadingLastTemperatures by viewModel.loadingLastTemperatures.collectAsState()
-    val messageLastTemperatures by viewModel.messageLastTemperatures.collectAsState()
-    val lastTemperatures by viewModel.lastTemperatures.collectAsState()
+fun TemperaturesScreen(
+    onSessionExpired: () -> Unit,
+    viewModel: LastTemperaturesViewModel = hiltViewModel()
+) {
+    val lastTemperaturesState by viewModel.lastTemperatures.collectAsStateWithLifecycle()
+    val evolutionState by viewModel.evolution.collectAsStateWithLifecycle()
 
-    val loadingTemperatures by viewModel.loadingTemperatures.collectAsState()
-    val messageTemperatures by viewModel.messageTemperatures.collectAsState()
-    val temperatures by viewModel.temperatures.collectAsState()
-
-    LaunchedEffect(Unit) {
-        viewModel.fetchLastTemperatures()
+    val currentOnSessionExpired by rememberUpdatedState(onSessionExpired)
+    LaunchedEffect(lastTemperaturesState) {
+        val state = lastTemperaturesState
+        if (state is LastTemperaturesUiState.Error && state.sessionExpired) currentOnSessionExpired()
     }
+
+    val lastTemperaturesError = (lastTemperaturesState as? LastTemperaturesUiState.Error)?.message?.asString()
+    val evolutionError = evolutionState.error?.asString()
 
     val scrollState = rememberScrollState()
 
@@ -52,17 +61,18 @@ fun TemperaturesScreen(viewModel: LastTemperaturesViewModel = hiltViewModel()) {
             .verticalScroll(scrollState)
     ) {
         LastTemperatures(
-            loadingLastTemperatures,
-            messageLastTemperatures,
-            lastTemperatures
-        ) { viewModel.fetchLastTemperatures() }
+            isLoading = lastTemperaturesState is LastTemperaturesUiState.Loading,
+            errorMessage = lastTemperaturesError.orEmpty(),
+            lastTemperatures = (lastTemperaturesState as? LastTemperaturesUiState.Success)?.temperatures.orEmpty(),
+            fetchData = viewModel::retry
+        )
 
         Spacer(modifier = Modifier.height(50.dp))
 
         TemperaturesEvolution(
-            loadingTemperatures,
-            messageTemperatures,
-            temperatures,
+            evolutionState.isLoading,
+            evolutionError.orEmpty(),
+            evolutionState.temperatures,
             fetchData = { aggregationType: AggregationType, firstDate: LocalDateTime, endDate: LocalDateTime ->
                 viewModel.fetchTemperatures(aggregationType, firstDate, endDate)
             }

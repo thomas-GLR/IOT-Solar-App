@@ -51,7 +51,7 @@ fun GridScreen(navController: NavController, viewModel: TemperaturesViewModel = 
     }
 
     if (failure) {
-        FailureWithRefresh(message) { viewModel.fetchData() }
+        FailureWithRefresh(message?.asString().orEmpty()) { viewModel.fetchData() }
     } else {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,

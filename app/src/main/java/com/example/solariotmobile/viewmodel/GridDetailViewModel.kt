@@ -5,6 +5,9 @@ import androidx.lifecycle.viewModelScope
 import com.example.solariotmobile.data.ReadingDeviceName
 import com.example.solariotmobile.data.TemperatureDto
 import com.example.solariotmobile.repository.TemperaturesRepository
+import com.example.solariotmobile.R
+import com.example.solariotmobile.utils.UiText
+import com.example.solariotmobile.utils.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -25,8 +28,8 @@ class GridDetailViewModel @Inject constructor(private val temperaturesRepository
     val isLoadingDetail: StateFlow<Boolean> get() = _loadingDetail.asStateFlow()
     private val _failureDetail = MutableStateFlow(false)
     val isFailureDetail: StateFlow<Boolean> get() = _failureDetail.asStateFlow()
-    private val _messageDetail = MutableStateFlow("")
-    val getMessageDetail: StateFlow<String> get() = _messageDetail.asStateFlow()
+    private val _messageDetail = MutableStateFlow<UiText?>(null)
+    val getMessageDetail: StateFlow<UiText?> = _messageDetail.asStateFlow()
     private val _temperaturesDetail = MutableStateFlow(emptyList<TemperatureDto>())
     val temperaturesDetail: StateFlow<List<TemperatureDto>> get() = _temperaturesDetail.asStateFlow()
 
@@ -34,7 +37,7 @@ class GridDetailViewModel @Inject constructor(private val temperaturesRepository
         updateTemperatureDetailSearchParam(date, readingDeviceName)
         _loadingDetail.value = true
         _failureDetail.value = false
-        _messageDetail.value = ""
+        _messageDetail.value = null
         _temperaturesDetail.value = mutableListOf()
 
         viewModelScope.launch {
@@ -47,22 +50,19 @@ class GridDetailViewModel @Inject constructor(private val temperaturesRepository
 
                 _loadingDetail.value = false
 
-                println(response.body())
-
                 if (response.isSuccessful) {
                     _temperaturesDetail.value =
                         if (response.body() == null) emptyList() else response.body()!!
                 } else {
                     _failureDetail.value = true
-                    _messageDetail.value =
-                        if (response.errorBody() == null) "Une erreur est survenue lors de la récupération des températures" else response.errorBody()
-                            .toString()
+                    _messageDetail.value = response.errorBody()?.string()?.takeIf { it.isNotBlank() }
+                        ?.let { UiText.Dynamic(it) }
+                        ?: UiText.Resource(R.string.error_fetch_temperatures)
                 }
             } catch (exception: Exception) {
                 _loadingDetail.value = false
                 _failureDetail.value = true
-                _messageDetail.value =
-                    if (exception.message.isNullOrEmpty()) "Une exception inconnue est survenue" else exception.message!!
+                _messageDetail.value = exception.toUiText()
             }
         }
     }

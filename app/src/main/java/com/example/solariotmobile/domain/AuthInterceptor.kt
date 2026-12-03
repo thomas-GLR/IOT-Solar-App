@@ -8,10 +8,10 @@ import javax.inject.Inject
 
 class AuthInterceptor @Inject constructor(
     private val settingRepository: SettingRepository
-//    private val tokenManager: TokenManager
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
-        val token = runBlocking { settingRepository.getRefreshToken() }
+        // Read on every request so each (re)connection uses the latest access token.
+        val token = runBlocking { settingRepository.getToken() }
         val request = chain.request().newBuilder()
 
         token?.let {

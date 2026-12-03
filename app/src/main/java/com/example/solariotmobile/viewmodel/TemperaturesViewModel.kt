@@ -6,6 +6,9 @@ import com.example.solariotmobile.data.AggregationType
 import com.example.solariotmobile.data.ReadingDeviceName
 import com.example.solariotmobile.data.TemperatureDto
 import com.example.solariotmobile.repository.TemperaturesRepository
+import com.example.solariotmobile.R
+import com.example.solariotmobile.utils.UiText
+import com.example.solariotmobile.utils.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -41,8 +44,8 @@ class TemperaturesViewModel @Inject constructor(private val temperaturesReposito
     val isLoading: StateFlow<Boolean> get() = _loading.asStateFlow()
     private val _failure = MutableStateFlow(false)
     val isFailure: StateFlow<Boolean> get() = _failure.asStateFlow()
-    private val _message = MutableStateFlow("")
-    val getMessage: StateFlow<String> get() = _message.asStateFlow()
+    private val _message = MutableStateFlow<UiText?>(null)
+    val getMessage: StateFlow<UiText?> = _message.asStateFlow()
     private val _temperaturesFiltered = MutableStateFlow(emptyList<TemperatureDto>())
     val getTemperaturesFiltered: StateFlow<List<TemperatureDto>> get() = _temperaturesFiltered.asStateFlow()
     private val _temperatures = MutableStateFlow(emptyList<TemperatureDto>())
@@ -57,7 +60,7 @@ class TemperaturesViewModel @Inject constructor(private val temperaturesReposito
     fun fetchData() {
         _loading.value = true
         _failure.value = false
-        _message.value = ""
+        _message.value = null
         _temperatures.value = mutableListOf()
         _temperaturesFiltered.value = mutableListOf()
 
@@ -84,15 +87,14 @@ class TemperaturesViewModel @Inject constructor(private val temperaturesReposito
                     _resultNumber.value = _temperaturesFiltered.value.size
                 } else {
                     _failure.value = true
-                    _message.value =
-                        if (response.errorBody() == null) "Une erreur est survenue lors de la récupération des températures" else response.errorBody()
-                            .toString()
+                    _message.value = response.errorBody()?.string()?.takeIf { it.isNotBlank() }
+                        ?.let { UiText.Dynamic(it) }
+                        ?: UiText.Resource(R.string.error_fetch_temperatures)
                 }
             } catch (exception: Exception) {
                 _loading.value = false
                 _failure.value = true
-                _message.value =
-                    if (exception.message.isNullOrEmpty()) "Une exception inconnue est survenue" else exception.message!!
+                _message.value = exception.toUiText()
             }
         }
     }

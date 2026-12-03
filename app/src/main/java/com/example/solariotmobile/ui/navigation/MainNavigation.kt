@@ -44,14 +44,15 @@ sealed class MainNavDestination(val title: String, val route: String, val icon: 
 
 @Composable
 fun MainNavigation(
-    navController: NavHostController
+    navController: NavHostController,
+    onSessionExpired: () -> Unit
 ) {
     NavHost(
         navController = navController,
         startDestination = MainNavDestination.Temperatures.route
     ) {
         composable(route = MainNavDestination.Temperatures.route) {
-            TemperaturesScreen()
+            TemperaturesScreen(onSessionExpired = onSessionExpired)
         }
         composable(route = MainNavDestination.Grid.route) {
             GridScreen(navController)
