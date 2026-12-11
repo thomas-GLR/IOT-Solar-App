@@ -5,21 +5,16 @@ import com.example.solariotmobile.domain.AuthService
 import com.example.solariotmobile.domain.TemperatureWebService
 import com.example.solariotmobile.domain.TokenAuthenticator
 import com.example.solariotmobile.repository.SettingRepository
-import com.example.solariotmobile.utils.LocalDateTimeAdapter
-import com.example.solariotmobile.utils.NetworkUtils
-import com.google.gson.GsonBuilder
-import com.google.gson.JsonDeserializer
+import com.google.gson.Gson
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
 import dagger.hilt.components.SingletonComponent
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.gson.GsonConverterFactory
-import java.time.LocalDateTime
-import java.time.format.DateTimeFormatter
+import java.util.concurrent.TimeUnit
 import javax.inject.Singleton
 
 @Module
@@ -38,30 +33,23 @@ class NetworkModule {
             .build()
     }
 
+    /**
+     * Client for SSE streams. The server sends a heartbeat every 15 s, so a 60 s read timeout
+     * keeps healthy streams open while still detecting dead connections (never use 0 here).
+     * It shares the connection pool, the [AuthInterceptor] and the [TokenAuthenticator] of the base client.
+     */
     @Provides
-    fun provideRetrofit(client: OkHttpClient, settingRepository: SettingRepository): Retrofit {
+    @Singleton
+    @SseClient
+    fun provideSseHttpClient(client: OkHttpClient): OkHttpClient {
+        return client.newBuilder()
+            .readTimeout(SSE_READ_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            .build()
+    }
 
-        val serverAddressFromSettings = runBlocking { settingRepository.getServerAddress.first() }
-        val serverPortFromSettings = runBlocking { settingRepository.getServerPort.first() }
-        val networkProtocolFromSettings = runBlocking { settingRepository.getNetworkProtocol.first() }
-
-        val serverAddress = serverAddressFromSettings.takeIf { it.isNotEmpty() } ?: "localhost"
-        val serverPort = serverPortFromSettings.takeIf { it.isNotEmpty() } ?: "3000"
-        val networkProtocol = networkProtocolFromSettings.takeIf { it.isNotEmpty() } ?: "http"
-
-        val baseUrl = "${networkProtocol}://${NetworkUtils.getServerUrl(serverAddress, serverPort)}"
-
-        // On veut pouvoir déserialiser les dates avec le format ISO_OFFSET_DATE_TIME pour simplifier la communication entre l'API et nestJs et le mobile
-//        val localDateTimeDeserializer = JsonDeserializer { json, _, _ ->
-//            LocalDateTime.parse(json.asString, DateTimeFormatter.ISO_OFFSET_DATE_TIME)
-//        }
-//        val gson = GsonBuilder()
-//            .registerTypeAdapter(LocalDateTime::class.java, localDateTimeDeserializer)
-//            .create()
-
-        val gson = GsonBuilder()
-            .registerTypeAdapter(LocalDateTime::class.java, LocalDateTimeAdapter())
-            .create()
+    @Provides
+    fun provideRetrofit(client: OkHttpClient, gson: Gson, settingRepository: SettingRepository): Retrofit {
+        val baseUrl = runBlocking { settingRepository.getBaseUrl() }
 
         return Retrofit.Builder()
             .baseUrl(baseUrl)
@@ -78,5 +66,9 @@ class NetworkModule {
     @Provides
     fun provideAuthService(retrofit: Retrofit): AuthService {
         return retrofit.create(AuthService::class.java)
+    }
+
+    private companion object {
+        const val SSE_READ_TIMEOUT_SECONDS = 60L
     }
 }

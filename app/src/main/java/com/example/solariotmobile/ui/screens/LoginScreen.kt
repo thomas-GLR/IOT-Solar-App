@@ -107,7 +107,7 @@ fun LoginScreen(
 
                 if (loginState is LoginState.Error) {
                     Text(
-                        text = (loginState as LoginState.Error).message,
+                        text = (loginState as LoginState.Error).message.asString(),
                         color = MaterialTheme.colorScheme.error,
                         modifier = Modifier.padding(bottom = 16.dp)
                     )

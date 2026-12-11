@@ -14,6 +14,9 @@ class TokenAuthenticator @Inject constructor(
     private val settingRepository: SettingRepository
 ) : Authenticator {
     override fun authenticate(route: Route?, response: Response): Request? {
+        // Already retried once with a refreshed token: give up instead of looping forever.
+        if (response.priorResponse != null) return null
+
         return runBlocking {
             val refreshToken = settingRepository.getRefreshToken()
             val tokenResponse = refreshToken?.let { authService.get().refreshToken(it).body() }

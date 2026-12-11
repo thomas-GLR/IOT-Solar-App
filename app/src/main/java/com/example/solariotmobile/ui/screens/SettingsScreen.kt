@@ -45,6 +45,7 @@ import com.example.solariotmobile.ui.theme.ForestGreen
 import com.example.solariotmobile.ui.theme.LightGreen
 import com.example.solariotmobile.ui.theme.MediumSeaGreen
 import com.example.solariotmobile.ui.theme.PaleGreen
+import com.example.solariotmobile.utils.UiText
 import com.example.solariotmobile.viewmodel.SettingsViewModel
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -61,7 +62,7 @@ fun SettingsScreen(
 
     var loading by remember { mutableStateOf(false) }
     var failure by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
+    var message by remember { mutableStateOf<UiText?>(null) }
 
     var serverAddressInput by remember { mutableStateOf("") }
     var serverPortInput by remember { mutableStateOf("") }
@@ -171,7 +172,7 @@ fun SettingsScreen(
             if (loading) {
                 LoadingComponent()
             }
-            if (message.isNotEmpty()) {
+            message?.let { currentMessage ->
                 val backgroundColor: Color = if (failure) {
                     Color.Red
                 } else {
@@ -184,7 +185,7 @@ fun SettingsScreen(
                         .background(backgroundColor)
                         .padding(16.dp)
                 ) {
-                    Text(message)
+                    Text(currentMessage.asString())
                 }
             }
         }

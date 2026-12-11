@@ -33,6 +33,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -68,14 +69,12 @@ fun TemperaturesEvolution(
     temperatures: List<TemperatureDto>,
     fetchData: (aggregationType: AggregationType, firstDate: LocalDateTime, endDate: LocalDateTime) -> Unit
 ) {
-    var selectedDevice by remember { mutableStateOf(ReadingDeviceName.TOP) }
-    var selectedTimeRange by remember { mutableStateOf(AggregationType.DAYS) }
-    var selectedDate by remember { mutableStateOf(LocalDate.now()) }
-    var firstDate by remember { mutableStateOf<LocalDateTime?>(null) }
-    var endDate by remember { mutableStateOf<LocalDateTime?>(null) }
-    var dateFormatter by remember { mutableStateOf(DateTimeFormatter.ofPattern("dd")) }
-    var selectedOptions by remember {
-        mutableStateOf(mapOf(
+    // rememberSaveable: the selection survives leaving the screen (bottom navigation) and rotations.
+    var selectedDevice by rememberSaveable { mutableStateOf(ReadingDeviceName.BOTTOM) }
+    var selectedTimeRange by rememberSaveable { mutableStateOf(AggregationType.DAYS) }
+    var selectedDate by rememberSaveable { mutableStateOf(LocalDate.now()) }
+    var selectedOptions by rememberSaveable {
+        mutableStateOf(hashMapOf(
             AggregationType.HOURS to LocalTime.now().hour,
             AggregationType.MONTHS to (LocalDate.now().monthValue - 1),
             AggregationType.YEARS to getYearsFrom(FIRST_YEAR).lastIndex
@@ -83,67 +82,20 @@ fun TemperaturesEvolution(
     }
     val valueSelectedFromOption = selectedOptions[selectedTimeRange] ?: 0
 
-    // Récupérer les données de température pour l'appareil sélectionné
-    var selectedTemperatures by remember { mutableStateOf<List<ChartTemperature>>(emptyList()) }
+    val dateFormatter = remember(selectedTimeRange) { chartDateFormatter(selectedTimeRange) }
 
-    LaunchedEffect(temperatures) {
-        val sortedTemperatures = temperatures.sortedBy { it.collectionDate }
-        val temperaturesByDevice = sortedTemperatures.groupBy { it.readingDeviceName }
-
-        selectedTemperatures = temperaturesByDevice[selectedDevice]?.map {
-            ChartTemperature(
-                it.temperature,
-                it.collectionDate
-            )
-        } ?: emptyList()
+    // Derived from the data and the selected device, never copied: the chart always matches them,
+    // even when a new fetch returns a list equal to the previous one.
+    val selectedTemperatures = remember(temperatures, selectedDevice) {
+        toChartTemperatures(temperatures, selectedDevice)
     }
 
-    LaunchedEffect(selectedDevice) {
-        val sortedTemperatures = temperatures.sortedBy { it.collectionDate }
-        val temperaturesByDevice = sortedTemperatures.groupBy { it.readingDeviceName }
-
-        selectedTemperatures = temperaturesByDevice[selectedDevice]?.map {
-            ChartTemperature(
-                it.temperature,
-                it.collectionDate
-            )
-        } ?: emptyList()
-    }
-
+    // Fetches the selected period when the screen is shown and each time the period type changes.
     LaunchedEffect(selectedTimeRange) {
-        firstDate = null
-        endDate = null
-        selectedTemperatures = emptyList()
-
-        when (selectedTimeRange) {
-            AggregationType.HOURS -> {
-                dateFormatter = DateTimeFormatter.ofPattern("HH:mm")
-            }
-
-            AggregationType.DAYS -> {
-                dateFormatter = DateTimeFormatter.ofPattern("HH:mm")
-                firstDate = selectedDate.atStartOfDay()
-                endDate = selectedDate.plusDays(1).atStartOfDay()
-            }
-
-            AggregationType.MONTHS -> {
-                dateFormatter = DateTimeFormatter.ofPattern("dd")
-                // valueSelectedFromOption est un index qui commence à 0 pour les mois.
-            }
-
-            AggregationType.YEARS -> {
-                dateFormatter = DateTimeFormatter.ofPattern("MM")
-            }
-        }
-
-        if (selectedTimeRange != AggregationType.DAYS) {
-            val firstAndEndDate = constructStartDateAndEndDate(
-                selectedTimeRange,
-                valueSelectedFromOption,
-                selectedDate
-            )
-            firstDate = firstAndEndDate.first
-            endDate = firstAndEndDate.second
+        val (firstDate, endDate) = if (selectedTimeRange == AggregationType.DAYS) {
+            selectedDate.atStartOfDay() to selectedDate.plusDays(1).atStartOfDay()
+        } else {
+            constructStartDateAndEndDate(selectedTimeRange, valueSelectedFromOption, selectedDate)
         }
 
         Log.i(
@@ -151,11 +103,7 @@ fun TemperaturesEvolution(
             "Appel fetchData avec les paramètres suivants : $selectedTimeRange, $firstDate, $endDate"
         )
 
-        fetchData(
-            selectedTimeRange,
-            firstDate!!,
-            endDate!!
-        )
+        fetchData(selectedTimeRange, firstDate, endDate)
     }
 
     Column(
@@ -171,14 +119,12 @@ fun TemperaturesEvolution(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             ReadingDeviceButton(
-                selectTopDevice = { selectedDevice = ReadingDeviceName.TOP },
-                selectMiddleDevice = { selectedDevice = ReadingDeviceName.MIDDLE },
-                selectBottomDevice = { selectedDevice = ReadingDeviceName.BOTTOM }
+                selected = selectedDevice,
+                onSelect = { selectedDevice = it }
             )
             TimeRangeButton(
-                selectTimeRange = { timeRangeSelected ->
-                    selectedTimeRange = timeRangeSelected
-                }
+                selected = selectedTimeRange,
+                onSelect = { selectedTimeRange = it }
             )
             if (selectedTimeRange != AggregationType.YEARS && selectedTimeRange != AggregationType.MONTHS) {
                 DatePickerDocked(
@@ -207,15 +153,12 @@ fun TemperaturesEvolution(
                     defaultValue = valueSelectedFromOption,
                     aggregationType = selectedTimeRange,
                     onSelectedOption = { value ->
-                        selectedOptions = selectedOptions + (selectedTimeRange to value)
+                        selectedOptions = HashMap(selectedOptions).apply { put(selectedTimeRange, value) }
 
-                        val firstAndEndDate =
+                        val (firstDate, endDate) =
                             constructStartDateAndEndDate(selectedTimeRange, value, selectedDate)
 
-                        firstDate = firstAndEndDate.first
-                        endDate = firstAndEndDate.second
-
-                        fetchData(selectedTimeRange, firstDate!!, endDate!!)
+                        fetchData(selectedTimeRange, firstDate, endDate)
                     }
                 )
             }
@@ -239,6 +182,26 @@ fun TemperaturesEvolution(
         }
     }
 }
+
+/**
+ * Points of the chart: readings of [device] only, oldest first.
+ */
+internal fun toChartTemperatures(
+    temperatures: List<TemperatureDto>,
+    device: ReadingDeviceName
+): List<ChartTemperature> = temperatures
+    .filter { it.readingDeviceName == device }
+    .sortedBy { it.collectionDate }
+    .map { ChartTemperature(it.temperature, it.collectionDate) }
+
+private fun chartDateFormatter(aggregationType: AggregationType): DateTimeFormatter =
+    DateTimeFormatter.ofPattern(
+        when (aggregationType) {
+            AggregationType.HOURS, AggregationType.DAYS -> "HH:mm"
+            AggregationType.MONTHS -> "dd"
+            AggregationType.YEARS -> "MM"
+        }
+    )
 
 private fun constructStartDateAndEndDate(
     aggregationType: AggregationType,

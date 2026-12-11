@@ -2,4 +2,27 @@
     <string name="app_name">Solar Mobile</string>
     <string name="server_address">server_address</string>
     <string name="server_port">server_port</string>
+
+    <!-- Errors -->
+    <string name="error_problem_prefix">Un problème est survenu : %1$s</string>
+    <string name="error_unknown">Une erreur inconnue est survenue</string>
+    <string name="error_network">Impossible de joindre le serveur. Vérifiez votre connexion.</string>
+    <string name="error_timeout">Le serveur met trop de temps à répondre</string>
+    <string name="error_invalid_credentials">[401] Les identifiants sont incorrects</string>
+    <string name="error_session_expired">Votre session a expiré, veuillez vous reconnecter</string>
+    <string name="error_http">Une erreur est survenue (code : %1$d) : %2$s</string>
+    <string name="error_http_no_body">Une erreur est survenue (code : %1$d)</string>
+    <string name="error_fetch_temperatures">Une erreur est survenue lors de la récupération des températures</string>
+
+    <!-- Login -->
+    <string name="login_error_invalid_credentials">Identifiants incorrects</string>
+    <string name="login_error_http">Une erreur est survenue : [%1$d] %2$s</string>
+
+    <!-- Settings -->
+    <string name="settings_connection_success">Connexion au serveur réussie !</string>
+    <string name="settings_server_not_responding">Le serveur ne répond pas : %1$s</string>
+    <string name="settings_server_not_responding_no_message">Le serveur ne répond pas : aucun message d\'erreur renvoyé</string>
+
+    <!-- Command -->
+    <string name="resistance_error">Une erreur est survenue lors de la commande de la résistance</string>
 </resources>

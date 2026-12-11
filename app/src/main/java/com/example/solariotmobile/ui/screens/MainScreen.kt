@@ -115,7 +115,7 @@ fun MainScreen(
         }
     ) { innerPadding ->
         Box(Modifier.padding(innerPadding)) {
-            MainNavigation(navController)
+            MainNavigation(navController, onSessionExpired = onLogout)
         }
     }
 }

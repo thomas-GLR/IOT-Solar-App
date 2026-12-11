@@ -4,10 +4,13 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.solariotmobile.R
 import com.example.solariotmobile.domain.ApiServiceProvider
 import com.example.solariotmobile.domain.TemperatureWebService
 import com.example.solariotmobile.repository.SettingRepository
 import com.example.solariotmobile.utils.NetworkUtils
+import com.example.solariotmobile.utils.UiText
+import com.example.solariotmobile.utils.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -33,8 +36,8 @@ class SettingsViewModel @Inject constructor(
     private val _failure = MutableLiveData(false)
     val isFailure: LiveData<Boolean> get() = _failure
 
-    private val _message = MutableLiveData("")
-    val getMessage: LiveData<String> get() = _message
+    private val _message = MutableLiveData<UiText?>(null)
+    val getMessage: LiveData<UiText?> get() = _message
 
     private val _serverAddress = MutableStateFlow("")
     val serverAddress: StateFlow<String> = _serverAddress
@@ -60,14 +63,14 @@ class SettingsViewModel @Inject constructor(
     fun testConnection(address: String, port: String, isHttpsEnabled: Boolean) {
         _loading.value = true
         _failure.value = false
-        _message.value = ""
+        _message.value = null
 
         val networkProtocol = getNetworkProtocol(isHttpsEnabled)
 
         viewModelScope.launch {
             try {
                 val retrofit = Retrofit.Builder()
-                    .baseUrl("${networkProtocol}://${NetworkUtils.getServerUrl(address, port)}")
+                    .baseUrl(NetworkUtils.buildBaseUrl(networkProtocol, address, port))
                     .addConverterFactory(ScalarsConverterFactory.create())
                     .addConverterFactory(GsonConverterFactory.create())
                     .build()
@@ -85,24 +88,26 @@ class SettingsViewModel @Inject constructor(
                         // TODO save settings if connexion is successful
                         if (response.isSuccessful) {
                             _failure.value = false
-                            _message.value = "Connexion au serveur réussie !"
+                            _message.value = UiText.Resource(R.string.settings_connection_success)
                         } else {
                             _failure.value = true
-                            _message.value = "Le serveur ne répond pas : ${response.message() ?: "aucun message d'erreur renvoyé"}"
+                            _message.value = response.message().takeIf { it.isNotBlank() }
+                                ?.let { UiText.Resource(R.string.settings_server_not_responding, it) }
+                                ?: UiText.Resource(R.string.settings_server_not_responding_no_message)
                         }
                     }
 
                     override fun onFailure(call: Call<String>, throwable: Throwable) {
                         _failure.value = true
                         _loading.value = false
-                        _message.value = "Une exception est survenue : ${throwable.message ?: "Erreur inconnue"}"
+                        _message.value = throwable.toUiText()
                     }
                 })
 
             } catch (exception: Exception) {
                 _failure.value = true
                 _loading.value = false
-                _message.value = "Une exception est survenue : ${exception.message ?: "Erreur inconnue"}"
+                _message.value = exception.toUiText()
             }
         }
     }

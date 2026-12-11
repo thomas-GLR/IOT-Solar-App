@@ -2,8 +2,11 @@ package com.example.solariotmobile.viewmodel
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.solariotmobile.R
 import com.example.solariotmobile.repository.AuthRepository
 import com.example.solariotmobile.repository.SettingRepository
+import com.example.solariotmobile.utils.UiText
+import com.example.solariotmobile.utils.toUiText
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -27,9 +30,9 @@ class LoginViewModel @Inject constructor(
 
                 _loginState.value = when(response.code()) {
                     200 -> LoginState.Success
-                    401 -> LoginState.Error("Identifiants incorrects")
+                    401 -> LoginState.Error(UiText.Resource(R.string.login_error_invalid_credentials))
                     else -> {
-                        LoginState.Error("Une erreur est survenue : [${response.code()}] ${response.message()}")
+                        LoginState.Error(UiText.Resource(R.string.login_error_http, response.code(), response.message()))
                     }
                 }
 
@@ -44,7 +47,7 @@ class LoginViewModel @Inject constructor(
                     }
                 }
             } catch (e: Exception) {
-                _loginState.value = LoginState.Error(e.message ?: "Erreur de connexion")
+                _loginState.value = LoginState.Error(e.toUiText())
             }
         }
     }
@@ -58,5 +61,5 @@ sealed class LoginState {
     data object Idle : LoginState()
     data object Loading : LoginState()
     data object Success : LoginState()
-    data class Error(val message: String) : LoginState()
+    data class Error(val message: UiText) : LoginState()
 }

@@ -132,7 +132,7 @@ fun CommandScreen(viewModel: CommandViewModel = hiltViewModel()) {
 
             is CommandUiState.Error -> {
                 val errorState = uiState as CommandUiState.Error
-                FailureComponent(errorState.message)
+                FailureComponent(errorState.message.asString())
             }
         }
     }

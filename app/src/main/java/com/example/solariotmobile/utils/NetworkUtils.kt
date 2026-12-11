@@ -4,6 +4,10 @@ import java.net.InetAddress
 
 object NetworkUtils {
 
+    const val DEFAULT_PROTOCOL = "http"
+    const val DEFAULT_ADDRESS = "localhost"
+    const val DEFAULT_PORT = "8080"
+
     fun isValidIpAddress(ip: String): Boolean {
         return try {
             val address = InetAddress.getByName(ip)
@@ -30,5 +34,15 @@ object NetworkUtils {
      */
     fun getServerUrl(serverAddress: String, serverPort: String): String {
         return if (isDomainName(serverAddress)) serverAddress else "${serverAddress}:${serverPort}"
+    }
+
+    /**
+     * Builds the server base URL (without trailing slash), applying the defaults for blank values.
+     */
+    fun buildBaseUrl(protocol: String, address: String, port: String): String {
+        val safeProtocol = protocol.ifBlank { DEFAULT_PROTOCOL }
+        val safeAddress = address.ifBlank { DEFAULT_ADDRESS }
+        val safePort = port.ifBlank { DEFAULT_PORT }
+        return "$safeProtocol://${getServerUrl(safeAddress, safePort)}"
     }
 }

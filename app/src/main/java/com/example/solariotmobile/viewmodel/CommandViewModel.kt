@@ -3,21 +3,22 @@ package com.example.solariotmobile.viewmodel
 import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.solariotmobile.R
 import com.example.solariotmobile.data.CreateResistanceStateDto
 import com.example.solariotmobile.data.ResistanceStateDto
+import com.example.solariotmobile.di.SseClient
 import com.example.solariotmobile.repository.CommandRepository
 import com.example.solariotmobile.repository.SettingRepository
 import com.example.solariotmobile.utils.ErrorResponseFactory
-import com.example.solariotmobile.utils.LocalDateTimeAdapter
-import com.example.solariotmobile.utils.NetworkUtils
-import com.google.gson.GsonBuilder
+import com.example.solariotmobile.utils.UiText
+import com.example.solariotmobile.utils.toUiText
+import com.google.gson.Gson
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -25,9 +26,7 @@ import okhttp3.Response
 import okhttp3.sse.EventSource
 import okhttp3.sse.EventSourceListener
 import okhttp3.sse.EventSources
-import java.time.LocalDateTime
 import java.time.LocalDateTime.now
-import java.util.concurrent.TimeUnit
 import javax.inject.Inject
 
 sealed class CommandUiState {
@@ -37,14 +36,15 @@ sealed class CommandUiState {
         val isResistanceActive: Boolean,
         val isWaitingForSseResponse: Boolean = false
     ) : CommandUiState()
-    data class Error(val message: String) : CommandUiState()
+    data class Error(val message: UiText) : CommandUiState()
 }
 
 @HiltViewModel
 class CommandViewModel @Inject constructor(
     private val repository: CommandRepository,
     private val settingRepository: SettingRepository,
-    private val okHttpClient: OkHttpClient
+    @SseClient private val sseClient: OkHttpClient,
+    private val gson: Gson
 ) :
     ViewModel() {
     val TAG = "CommandViewModel"
@@ -87,32 +87,16 @@ class CommandViewModel @Inject constructor(
 
     private suspend fun connectSse() {
         eventSource?.cancel()
-        val serverAddressFromSettings = settingRepository.getServerAddress.first()
-        val serverPortFromSettings = settingRepository.getServerPort.first()
-        val networkProtocolFromSettings = settingRepository.getNetworkProtocol.first()
-
-        val serverAddress = serverAddressFromSettings.takeIf { it.isNotEmpty() } ?: "localhost"
-        val serverPort = serverPortFromSettings.takeIf { it.isNotEmpty() } ?: "8080"
-        val networkProtocol = networkProtocolFromSettings.takeIf { it.isNotEmpty() } ?: "http"
+        val baseUrl = settingRepository.getBaseUrl()
 
         if (!isSseActive) return
-
-        val baseUrl = "${networkProtocol}://${NetworkUtils.getServerUrl(serverAddress, serverPort)}"
-
-        val client = okHttpClient.newBuilder()
-            .readTimeout(0, TimeUnit.MILLISECONDS) // pas de timeout pour SSE
-            .build()
-
-        val gson = GsonBuilder()
-            .registerTypeAdapter(LocalDateTime::class.java, LocalDateTimeAdapter())
-            .create()
 
         val request = Request.Builder()
             .url("$baseUrl/resistance/ack/stream")
             .addHeader("Accept", "text/event-stream")
             .build()
 
-        val factory = EventSources.createFactory(client)
+        val factory = EventSources.createFactory(sseClient)
 
         eventSource = factory.newEventSource(request, object : EventSourceListener() {
             override fun onOpen(eventSource: EventSource, response: Response) {
@@ -203,9 +187,7 @@ class CommandViewModel @Inject constructor(
                     )
                 }
             } catch (exception: Exception) {
-                _uiState.value = CommandUiState.Error(
-                    exception.message ?: "Une exception est survenue"
-                )
+                _uiState.value = CommandUiState.Error(exception.toUiText())
             }
         }
     }
@@ -236,17 +218,13 @@ class CommandViewModel @Inject constructor(
                         _uiState.value = currentUiState.copy(
                             isWaitingForSseResponse = false
                         )
-                        val errorMessage = if (response.errorBody() != null) {
-                            response.errorBody()!!.string()
-                        } else {
-                            "Une erreur est survenue"
-                        }
+                        val errorMessage = response.errorBody()?.string()?.takeIf { it.isNotBlank() }
+                            ?.let { UiText.Dynamic(it) }
+                            ?: UiText.Resource(R.string.resistance_error)
                         _uiState.value = CommandUiState.Error(errorMessage)
                     }
                 } catch (exception: Exception) {
-                    _uiState.value = CommandUiState.Error(
-                        exception.message ?: "Une exception est survenue"
-                    )
+                    _uiState.value = CommandUiState.Error(exception.toUiText())
                 }
             }
         }

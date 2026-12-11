@@ -83,7 +83,7 @@ fun DetailGridScreen(
         Spacer(modifier = Modifier.height(25.dp))
 
         if (isFailure) {
-            FailureWithRefresh(message) { viewModel.fetchDetailTemperatures(date, deviceName) }
+            FailureWithRefresh(message?.asString().orEmpty()) { viewModel.fetchDetailTemperatures(date, deviceName) }
         }
 
         TableComponent(

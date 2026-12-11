@@ -9,10 +9,6 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
@@ -20,15 +16,17 @@ import com.example.solariotmobile.data.ReadingDeviceName
 import com.example.solariotmobile.ui.theme.FirstGreenForGradient
 
 @Composable
+/**
+ * Stateless device selector: the caller owns the selected device, so the highlighted
+ * button and the displayed data can never disagree.
+ */
 fun ReadingDeviceButton(
-    selectTopDevice: () -> Unit,
-    selectMiddleDevice: () -> Unit,
-    selectBottomDevice: () -> Unit
+    selected: ReadingDeviceName,
+    onSelect: (ReadingDeviceName) -> Unit
 ) {
     Row(
         horizontalArrangement = Arrangement.Center
     ) {
-        var selectedIndex by remember { mutableIntStateOf(0) }
         val options = listOf(
             ReadingDeviceName.BOTTOM,
             ReadingDeviceName.MIDDLE,
@@ -59,15 +57,8 @@ fun ReadingDeviceButton(
                 SegmentedButton(
                     shape = shape,
                     icon = {},
-                    onClick = {
-                        selectedIndex = index
-                        when (options[selectedIndex]) {
-                            ReadingDeviceName.TOP -> selectTopDevice()
-                            ReadingDeviceName.MIDDLE -> selectMiddleDevice()
-                            ReadingDeviceName.BOTTOM -> selectBottomDevice()
-                        }
-                    },
-                    selected = index == selectedIndex,
+                    onClick = { onSelect(device) },
+                    selected = device == selected,
                     colors = SegmentedButtonDefaults.colors(
                         activeContainerColor = FirstGreenForGradient,
                         activeContentColor = Color.White,

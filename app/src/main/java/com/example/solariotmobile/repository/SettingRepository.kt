@@ -4,8 +4,9 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
-import co.yml.charts.common.extensions.isNotNull
+import com.example.solariotmobile.utils.NetworkUtils
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
@@ -38,6 +39,15 @@ class SettingRepository @Inject constructor(
         .map { preferences ->
             preferences[NETWORK_PROTOCOL] ?: "http"
         }
+
+    /**
+     * @return the server base URL built from the saved settings, e.g. `http://192.168.1.10:8080`.
+     */
+    suspend fun getBaseUrl(): String = NetworkUtils.buildBaseUrl(
+        protocol = getNetworkProtocol.first(),
+        address = getServerAddress.first(),
+        port = getServerPort.first()
+    )
 
     suspend fun saveServerSettings(
         serverAddress: String,
