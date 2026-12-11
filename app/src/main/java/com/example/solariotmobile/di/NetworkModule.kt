@@ -47,6 +47,12 @@ class NetworkModule {
             .build()
     }
 
+    /** Client of [AuthService]: none of the interceptors of the base client, so no token and no refresh loop. */
+    @Provides
+    @Singleton
+    @AuthClient
+    fun provideAuthHttpClient(): OkHttpClient = OkHttpClient.Builder().build()
+
     @Provides
     fun provideRetrofit(client: OkHttpClient, gson: Gson, settingRepository: SettingRepository): Retrofit {
         val baseUrl = runBlocking { settingRepository.getBaseUrl() }
@@ -63,9 +69,20 @@ class NetworkModule {
         return retrofit.create(TemperatureWebService::class.java)
     }
 
+    /** Built on each call, like [provideRetrofit], so that it follows a change of server address. */
     @Provides
-    fun provideAuthService(retrofit: Retrofit): AuthService {
-        return retrofit.create(AuthService::class.java)
+    fun provideAuthService(
+        @AuthClient client: OkHttpClient,
+        gson: Gson,
+        settingRepository: SettingRepository
+    ): AuthService {
+        val baseUrl = runBlocking { settingRepository.getBaseUrl() }
+        return Retrofit.Builder()
+            .baseUrl(baseUrl)
+            .addConverterFactory(GsonConverterFactory.create(gson))
+            .client(client)
+            .build()
+            .create(AuthService::class.java)
     }
 
     private companion object {

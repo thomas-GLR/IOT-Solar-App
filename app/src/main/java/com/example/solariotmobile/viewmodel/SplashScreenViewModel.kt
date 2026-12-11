@@ -1,37 +1,36 @@
 package com.example.solariotmobile.viewmodel
 
-import android.util.Log
 import androidx.lifecycle.ViewModel
-import com.example.solariotmobile.repository.AuthRepository
+import com.example.solariotmobile.domain.auth.RefreshResult
+import com.example.solariotmobile.domain.auth.SessionManager
+import com.example.solariotmobile.domain.auth.TokenStore
 import com.example.solariotmobile.repository.SettingRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import javax.inject.Inject
 
+enum class StartDestination { Login, Main }
+
 @HiltViewModel
 class SplashScreenViewModel @Inject constructor(
-    private val authRepository: AuthRepository,
+    private val tokenStore: TokenStore,
+    private val sessionManager: SessionManager,
     private val settingRepository: SettingRepository
-): ViewModel() {
-    suspend fun getCredential(): Pair<String?, String?> {
-        return Pair(settingRepository.getUsername(), settingRepository.getPassword())
-    }
+) : ViewModel() {
 
-    suspend fun login(username: String, password: String): Boolean {
-        try {
-            val response = authRepository.login(username, password)
+    /**
+     * Resumes the stored session, if any, without any password: the refresh token is enough.
+     * A known-expired access token is refreshed here (through the shared lock); on a network error the
+     * app still opens, and the OkHttp authenticator will refresh on the first 401.
+     */
+    suspend fun resume(): StartDestination {
+        settingRepository.deleteLegacySecrets()
 
-            if (response.code() == 200 && response.body() != null) {
-                val token = response.body()!!.token
-                val refreshToken = response.body()!!.refreshToken
+        val tokens = tokenStore.current() ?: return StartDestination.Login
+        if (!tokenStore.isAccessExpired(tokens)) return StartDestination.Main
 
-                settingRepository.saveToken(token, refreshToken)
-
-                return true
-            }
-        } catch (e: Exception) {
-            Log.e("SplashScreenViewModel", "Une erreur est survenue lors de la tentative de connexion automatique : " + e.message)
+        return when (sessionManager.refresh(tokens.accessToken)) {
+            is RefreshResult.Success, RefreshResult.Unavailable -> StartDestination.Main
+            RefreshResult.Expired -> StartDestination.Login
         }
-
-        return false
     }
 }

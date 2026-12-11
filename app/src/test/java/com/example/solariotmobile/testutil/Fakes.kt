@@ -3,14 +3,15 @@ package com.example.solariotmobile.testutil
 import com.example.solariotmobile.data.AggregationType
 import com.example.solariotmobile.data.CreateResistanceStateDto
 import com.example.solariotmobile.data.EspParameterDto
-import com.example.solariotmobile.data.LoginDto
 import com.example.solariotmobile.data.ReadingDeviceName
 import com.example.solariotmobile.data.ResistanceStateDto
 import com.example.solariotmobile.data.TemperatureDto
+import com.example.solariotmobile.data.auth.ChangePasswordRequest
+import com.example.solariotmobile.data.auth.TokenResponse
+import com.example.solariotmobile.data.auth.UserMeDto
 import com.example.solariotmobile.domain.ApiServiceProvider
 import com.example.solariotmobile.domain.AuthService
 import com.example.solariotmobile.domain.TemperatureWebService
-import com.example.solariotmobile.domain.TokenResponse
 import com.example.solariotmobile.repository.TemperatureStream
 import com.example.solariotmobile.repository.TemperaturesRepository
 import kotlinx.coroutines.flow.Flow
@@ -85,9 +86,8 @@ class FakeTemperatureWebService : TemperatureWebService {
     override suspend fun createResistanceState(createResistanceStateDto: CreateResistanceStateDto): Response<ResistanceStateDto> = TODO("Not used")
     override suspend fun getEspParameters(): Response<EspParameterDto> = TODO("Not used")
     override suspend fun saveEspParameters(espParameterDto: EspParameterDto): Response<Unit> = TODO("Not used")
-    override suspend fun refreshToken(refreshToken: String): Response<TokenResponse> = TODO("Not used")
-    override suspend fun login(loginDto: LoginDto): Response<TokenResponse> = TODO("Not used")
-    override fun loginWithCall(loginDto: LoginDto): Call<TokenResponse> = TODO("Not used")
+    override suspend fun getMe(): Response<UserMeDto> = TODO("Not used")
+    override suspend fun changePassword(request: ChangePasswordRequest): Response<TokenResponse> = TODO("Not used")
 }
 
 fun FakeTemperatureWebService.asRepository() = TemperaturesRepository(

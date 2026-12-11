@@ -25,7 +25,9 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8: shrinks and obfuscates the release build, and strips Log.d / Log.v (see proguard-rules.pro).
+            isMinifyEnabled = true
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"
@@ -41,6 +43,8 @@ android {
     }
     buildFeatures {
         compose = true
+        // BuildConfig.DEBUG: cleartext (http://) server URLs are refused in release builds.
+        buildConfig = true
     }
     testOptions {
         // android.util.Log & co. return default values in JVM unit tests instead of throwing.
@@ -87,6 +91,9 @@ dependencies {
     implementation(libs.okhttp)
     implementation(libs.okhttp.sse)
 
+    // Encryption of the tokens at rest (AEAD key protected by the Android Keystore)
+    implementation(libs.tink.android)
+
     implementation(libs.converter.scalars)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.core.ktx)
@@ -105,6 +112,7 @@ dependencies {
     testImplementation(libs.junit)
     testImplementation(libs.kotlinx.coroutines.test)
     testImplementation(libs.turbine)
+    testImplementation(libs.okhttp.mockwebserver)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
     androidTestImplementation(platform(libs.androidx.compose.bom))

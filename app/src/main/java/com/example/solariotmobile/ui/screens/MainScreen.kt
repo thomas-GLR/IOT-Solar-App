@@ -5,7 +5,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Logout
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Password
 import androidx.compose.material3.CenterAlignedTopAppBar
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -23,10 +27,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.stringResource
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import co.yml.charts.common.extensions.isNotNull
+import com.example.solariotmobile.R
 import com.example.solariotmobile.ui.navigation.MainNavigation
 import com.example.solariotmobile.ui.navigation.MainNavDestination
 import com.example.solariotmobile.ui.theme.FirstGreenForGradient
@@ -34,7 +40,8 @@ import com.example.solariotmobile.ui.theme.FirstGreenForGradient
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun MainScreen(
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onChangePassword: () -> Unit
 ) {
     val navController = rememberNavController()
     val items = listOf(
@@ -44,6 +51,7 @@ fun MainScreen(
     )
     var selectedIndex by remember { mutableIntStateOf(0) }
     var showBackButton by remember { mutableStateOf(false) }
+    var showAccountMenu by remember { mutableStateOf(false) }
 
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = navBackStackEntry?.destination
@@ -59,10 +67,31 @@ fun MainScreen(
             CenterAlignedTopAppBar(
                 title = { },
                 actions = {
-                    IconButton(onClick = onLogout) {
+                    IconButton(onClick = { showAccountMenu = true }) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Logout,
-                            contentDescription = "Se déconnecter"
+                            imageVector = Icons.Filled.AccountCircle,
+                            contentDescription = "Compte"
+                        )
+                    }
+                    DropdownMenu(
+                        expanded = showAccountMenu,
+                        onDismissRequest = { showAccountMenu = false }
+                    ) {
+                        DropdownMenuItem(
+                            text = { Text(stringResource(R.string.change_password_title)) },
+                            leadingIcon = { Icon(Icons.Filled.Password, contentDescription = null) },
+                            onClick = {
+                                showAccountMenu = false
+                                onChangePassword()
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = { Text("Se déconnecter") },
+                            leadingIcon = { Icon(Icons.AutoMirrored.Filled.Logout, contentDescription = null) },
+                            onClick = {
+                                showAccountMenu = false
+                                onLogout()
+                            }
                         )
                     }
                 },

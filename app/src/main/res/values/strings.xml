@@ -8,7 +8,9 @@
     <string name="error_unknown">Une erreur inconnue est survenue</string>
     <string name="error_network">Impossible de joindre le serveur. Vérifiez votre connexion.</string>
     <string name="error_timeout">Le serveur met trop de temps à répondre</string>
-    <string name="error_invalid_credentials">[401] Les identifiants sont incorrects</string>
+    <string name="error_forbidden">Accès refusé : votre compte n\'a pas les droits nécessaires</string>
+    <string name="error_too_many_attempts">Trop de tentatives. Réessayez dans %1$d min.</string>
+    <string name="error_too_many_attempts_later">Trop de tentatives. Réessayez plus tard.</string>
     <string name="error_session_expired">Votre session a expiré, veuillez vous reconnecter</string>
     <string name="error_http">Une erreur est survenue (code : %1$d) : %2$s</string>
     <string name="error_http_no_body">Une erreur est survenue (code : %1$d)</string>
@@ -17,11 +19,23 @@
     <!-- Login -->
     <string name="login_error_invalid_credentials">Identifiants incorrects</string>
     <string name="login_error_http">Une erreur est survenue : [%1$d] %2$s</string>
+    <string name="login_error_pending_validation">Votre compte est en attente de validation par un administrateur.</string>
 
     <!-- Settings -->
     <string name="settings_connection_success">Connexion au serveur réussie !</string>
     <string name="settings_server_not_responding">Le serveur ne répond pas : %1$s</string>
+    <string name="settings_https_required">Seule une adresse HTTPS est autorisée</string>
     <string name="settings_server_not_responding_no_message">Le serveur ne répond pas : aucun message d\'erreur renvoyé</string>
+
+    <!-- Change password -->
+    <string name="change_password_title">Changer le mot de passe</string>
+    <string name="change_password_current">Mot de passe actuel</string>
+    <string name="change_password_new">Nouveau mot de passe</string>
+    <string name="change_password_confirm">Confirmer le nouveau mot de passe</string>
+    <string name="change_password_submit">Valider</string>
+    <string name="change_password_mismatch">Les deux mots de passe ne correspondent pas</string>
+    <string name="change_password_wrong_current">Le mot de passe actuel est incorrect</string>
+    <string name="change_password_success">Mot de passe modifié. Les autres appareils ont été déconnectés.</string>
 
     <!-- Command -->
     <string name="resistance_error">Une erreur est survenue lors de la commande de la résistance</string>

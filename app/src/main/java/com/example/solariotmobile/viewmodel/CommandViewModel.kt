@@ -131,14 +131,22 @@ class CommandViewModel @Inject constructor(
                 t: Throwable?,
                 response: Response?
             ) {
-                Log.e(TAG, "Echec SSE: ${t?.message}. Tentative de reconnexion dans 5s...")
+                // Important : on ferme la source actuelle avant de relancer
+                eventSource.cancel()
 
+                // 401 even after the authenticator refreshed: the session is over. SessionManager has
+                // already cleared the tokens and navigates to the login screen; never retry.
+                // 403: missing role, a retry would not help either.
+                if (response?.code == 401 || response?.code == 403) {
+                    Log.w(TAG, "SSE refusé [${response.code}], pas de reconnexion")
+                    stopSse()
+                    return
+                }
+
+                Log.e(TAG, "Echec SSE: ${t?.message}. Tentative de reconnexion dans 5s...")
                 if (response != null) {
                     Log.e(TAG, "[${response.code}] ${response.message}")
                 }
-
-                // Important : on ferme la source actuelle avant de relancer
-                eventSource.cancel()
                 
                 // Fetch state to keep UI updated while disconnected
                 fetchLastResistanceState()

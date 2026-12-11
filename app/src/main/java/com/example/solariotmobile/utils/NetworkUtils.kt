@@ -4,7 +4,8 @@ import java.net.InetAddress
 
 object NetworkUtils {
 
-    const val DEFAULT_PROTOCOL = "http"
+    const val DEFAULT_PROTOCOL = "https"
+    const val CLEARTEXT_PROTOCOL = "http"
     const val DEFAULT_ADDRESS = "localhost"
     const val DEFAULT_PORT = "8080"
 
@@ -35,6 +36,13 @@ object NetworkUtils {
     fun getServerUrl(serverAddress: String, serverPort: String): String {
         return if (isDomainName(serverAddress)) serverAddress else "${serverAddress}:${serverPort}"
     }
+
+    /**
+     * Cleartext `http://` is only for the local development API: release builds reach the API through
+     * HTTPS only (see also res/xml/network_security_config.xml).
+     */
+    fun isProtocolAllowed(protocol: String, cleartextAllowed: Boolean): Boolean =
+        protocol == DEFAULT_PROTOCOL || (cleartextAllowed && protocol == CLEARTEXT_PROTOCOL)
 
     /**
      * Builds the server base URL (without trailing slash), applying the defaults for blank values.
