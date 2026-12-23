@@ -4,7 +4,9 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.solariotmobile.BuildConfig
 import com.example.solariotmobile.R
+import com.example.solariotmobile.domain.auth.SessionManager
 import com.example.solariotmobile.domain.ApiServiceProvider
 import com.example.solariotmobile.domain.TemperatureWebService
 import com.example.solariotmobile.repository.SettingRepository
@@ -27,8 +29,12 @@ import javax.inject.Inject
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
     private val settingRepository: SettingRepository,
-    private val apiServiceProvider: ApiServiceProvider
+    private val apiServiceProvider: ApiServiceProvider,
+    private val sessionManager: SessionManager
 ) : ViewModel() {
+
+    /** `http://` is only for the local development API: release builds accept HTTPS only. */
+    val isCleartextAllowed: Boolean = BuildConfig.DEBUG
 
     private val _loading = MutableLiveData(false)
     val isLoading: LiveData<Boolean> get() = _loading
@@ -56,7 +62,8 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch {
             _serverAddress.value = settingRepository.getServerAddress.first()
             _serverPort.value = settingRepository.getServerPort.first()
-            _isSecureProtocol.value = isSecureProtocol(settingRepository.getNetworkProtocol.first())
+            _isSecureProtocol.value =
+                !isCleartextAllowed || isSecureProtocol(settingRepository.getNetworkProtocol.first())
         }
     }
 
@@ -66,6 +73,12 @@ class SettingsViewModel @Inject constructor(
         _message.value = null
 
         val networkProtocol = getNetworkProtocol(isHttpsEnabled)
+        if (!NetworkUtils.isProtocolAllowed(networkProtocol, isCleartextAllowed)) {
+            _loading.value = false
+            _failure.value = true
+            _message.value = UiText.Resource(R.string.settings_https_required)
+            return
+        }
 
         viewModelScope.launch {
             try {
@@ -137,18 +150,26 @@ class SettingsViewModel @Inject constructor(
 //            )
 
     fun saveServerSettings(serverAddress: String, serverPort: String, isHttpsEnabled: Boolean) {
+        val networkProtocol = getNetworkProtocol(isHttpsEnabled)
+        if (!NetworkUtils.isProtocolAllowed(networkProtocol, isCleartextAllowed)) {
+            _failure.value = true
+            _message.value = UiText.Resource(R.string.settings_https_required)
+            return
+        }
         viewModelScope.launch {
-            settingRepository.saveServerSettings(serverAddress, serverPort, getNetworkProtocol(isHttpsEnabled))
+            // The tokens belong to the previous server: end that session (on the old server) first.
+            sessionManager.logout()
+            settingRepository.saveServerSettings(serverAddress, serverPort, networkProtocol)
 
             apiServiceProvider.triggerServiceReload()
         }
     }
 
     private fun getNetworkProtocol(isHttpsEnabled: Boolean): String {
-        return if (isHttpsEnabled) "https" else "http"
+        return if (isHttpsEnabled) NetworkUtils.DEFAULT_PROTOCOL else NetworkUtils.CLEARTEXT_PROTOCOL
     }
 
     private fun isSecureProtocol(networkProtocol: String): Boolean {
-        return networkProtocol == "https"
+        return networkProtocol == NetworkUtils.DEFAULT_PROTOCOL
     }
 }

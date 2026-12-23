@@ -4,10 +4,12 @@ import com.example.solariotmobile.data.AggregationType
 import com.example.solariotmobile.data.CreateResistanceStateDto
 import com.example.solariotmobile.data.EspParameterDto
 import com.example.solariotmobile.data.EspParameters
-import com.example.solariotmobile.data.LoginDto
 import com.example.solariotmobile.data.ReadingDeviceName
 import com.example.solariotmobile.data.ResistanceStateDto
 import com.example.solariotmobile.data.TemperatureDto
+import com.example.solariotmobile.data.auth.ChangePasswordRequest
+import com.example.solariotmobile.data.auth.TokenResponse
+import com.example.solariotmobile.data.auth.UserMeDto
 import retrofit2.Call
 import retrofit2.Response
 import retrofit2.http.Body
@@ -54,13 +56,10 @@ interface TemperatureWebService {
     @PUT("parameter/esp")
     suspend fun saveEspParameters(@Body espParameterDto: EspParameterDto): Response<Unit>
 
-    @POST("auth/refresh")
-    suspend fun refreshToken(@Body refreshToken: String): Response<TokenResponse>
+    @GET("users/me")
+    suspend fun getMe(): Response<UserMeDto>
 
-    @POST("auth/login")
-    suspend fun login(@Body loginDto: LoginDto): Response<TokenResponse>
-
-    @POST("auth/login")
-    fun loginWithCall(@Body loginDto: LoginDto): Call<TokenResponse>
-
+    /** 200 returns new tokens: every other session is closed and the old tokens are dead. */
+    @PUT("users/me/password")
+    suspend fun changePassword(@Body request: ChangePasswordRequest): Response<TokenResponse>
 }

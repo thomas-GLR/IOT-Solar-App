@@ -125,7 +125,8 @@ fun SettingsScreen(
                 ),
                 label = { Text("Port") }
             )
-            Column(
+            // Release builds are HTTPS only: the switch exists only in debug builds (local development API).
+            if (viewModel.isCleartextAllowed) Column(
                 horizontalAlignment = Alignment.CenterHorizontally,
                 modifier = Modifier
                     .padding(16.dp)

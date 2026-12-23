@@ -13,3 +13,13 @@ import javax.inject.Qualifier
 @Qualifier
 @Retention(AnnotationRetention.BINARY)
 annotation class SseClient
+
+/** [okhttp3.OkHttpClient] for the public `/auth/...` endpoints: no access token, no automatic refresh. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class AuthClient
+
+/** DataStore holding the encrypted tokens, separate from the server settings. */
+@Qualifier
+@Retention(AnnotationRetention.BINARY)
+annotation class AuthDataStore

@@ -4,10 +4,10 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
+import com.example.solariotmobile.BuildConfig
 import com.example.solariotmobile.utils.NetworkUtils
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.map
 import javax.inject.Inject
 
@@ -18,11 +18,11 @@ class SettingRepository @Inject constructor(
     private companion object {
         val SERVER_ADDRESS = stringPreferencesKey("server_address")
         val SERVER_PORT = stringPreferencesKey("server_port")
-        val TOKEN_KEY = stringPreferencesKey("jwt_token")
-        val REFRESH_TOKEN_KEY = stringPreferencesKey("jwt_refresh_token")
         val NETWORK_PROTOCOL = stringPreferencesKey("network_protocol")
-        val USERNAME = stringPreferencesKey("username")
-        val PASSWORD = stringPreferencesKey("password")
+
+        /** Written in plain text by older versions of the app: deleted by [deleteLegacySecrets]. */
+        val LEGACY_SECRET_KEYS = listOf("jwt_token", "jwt_refresh_token", "username", "password")
+            .map { stringPreferencesKey(it) }
     }
 
     val getServerAddress: Flow<String> = dataStore.data
@@ -37,14 +37,17 @@ class SettingRepository @Inject constructor(
 
     val getNetworkProtocol: Flow<String> = dataStore.data
         .map { preferences ->
-            preferences[NETWORK_PROTOCOL] ?: "http"
+            preferences[NETWORK_PROTOCOL] ?: NetworkUtils.DEFAULT_PROTOCOL
         }
 
     /**
      * @return the server base URL built from the saved settings, e.g. `http://192.168.1.10:8080`.
      */
     suspend fun getBaseUrl(): String = NetworkUtils.buildBaseUrl(
-        protocol = getNetworkProtocol.first(),
+        // Release builds are HTTPS only, even if an older version saved "http".
+        protocol = getNetworkProtocol.first()
+            .takeIf { NetworkUtils.isProtocolAllowed(it, cleartextAllowed = BuildConfig.DEBUG) }
+            ?: NetworkUtils.DEFAULT_PROTOCOL,
         address = getServerAddress.first(),
         port = getServerPort.first()
     )
@@ -54,7 +57,6 @@ class SettingRepository @Inject constructor(
         serverPort: String,
         networkProtocol: String
     ) {
-        clearToken()
         dataStore.edit { preferences ->
             preferences[SERVER_ADDRESS] = serverAddress
             preferences[SERVER_PORT] = serverPort
@@ -62,48 +64,11 @@ class SettingRepository @Inject constructor(
         }
     }
 
-    // Gestion du Token
-    suspend fun saveToken(token: String, refreshToken: String) {
-        dataStore.edit { prefs ->
-            prefs[TOKEN_KEY] = token
-            prefs[REFRESH_TOKEN_KEY] = refreshToken
-        }
-    }
-
-    suspend fun getUsername(): String? {
-        return dataStore.data.map { prefs -> prefs[USERNAME] }.firstOrNull()
-    }
-
-    suspend fun getPassword(): String? {
-        return dataStore.data.map { prefs -> prefs[PASSWORD] }.firstOrNull()
-    }
-
-    suspend fun saveCredentials(username: String, password: String) {
-        dataStore.edit { prefs ->
-            prefs[USERNAME] = username
-            prefs[PASSWORD] = password
-        }
-    }
-
-    suspend fun getToken(): String? {
-        return dataStore.data.map { prefs -> prefs[TOKEN_KEY] }.firstOrNull()
-    }
-
-    suspend fun getRefreshToken(): String? {
-        return dataStore.data.map { prefs -> prefs[REFRESH_TOKEN_KEY] }.firstOrNull()
-    }
-
-    suspend fun clearToken() {
-        dataStore.edit {
-            it.remove(TOKEN_KEY)
-            it.remove(REFRESH_TOKEN_KEY)
-        }
-    }
-
-    suspend fun clearCredentials() {
-        dataStore.edit {
-            it.remove(USERNAME)
-            it.remove(PASSWORD)
-        }
+    /**
+     * Older versions stored the tokens and the password in plain text in this file (and in backups).
+     * Tokens now live encrypted in [com.example.solariotmobile.domain.auth.TokenStore]; the password is never stored.
+     */
+    suspend fun deleteLegacySecrets() {
+        dataStore.edit { prefs -> LEGACY_SECRET_KEYS.forEach { prefs.remove(it) } }
     }
 }

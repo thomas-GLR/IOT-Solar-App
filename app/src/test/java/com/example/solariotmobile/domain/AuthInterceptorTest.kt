@@ -1,7 +1,8 @@
 package com.example.solariotmobile.domain
 
-import androidx.datastore.preferences.core.PreferenceDataStoreFactory
-import com.example.solariotmobile.repository.SettingRepository
+import com.example.solariotmobile.testutil.preferencesDataStore
+import com.example.solariotmobile.testutil.tokenResponse
+import com.example.solariotmobile.testutil.tokenStore
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -25,9 +26,7 @@ class AuthInterceptorTest {
     val folder = TemporaryFolder()
 
     private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
-    private val settings by lazy {
-        SettingRepository(PreferenceDataStoreFactory.create(scope = scope) { folder.newFile("settings.preferences_pb").also { it.delete() } })
-    }
+    private val tokens by lazy { tokenStore(preferencesDataStore(scope, folder)) }
 
     @After
     fun tearDown() = scope.cancel()
@@ -36,7 +35,7 @@ class AuthInterceptorTest {
     private fun sentRequest(): Request {
         var captured: Request? = null
         val client = OkHttpClient.Builder()
-            .addInterceptor(AuthInterceptor(settings))
+            .addInterceptor(AuthInterceptor(tokens))
             .addInterceptor { chain ->
                 captured = chain.request()
                 Response.Builder()
@@ -54,7 +53,7 @@ class AuthInterceptorTest {
 
     @Test
     fun `sends the access token, not the refresh token`() {
-        runBlocking { settings.saveToken(token = "access-jwt", refreshToken = "refresh-jwt") }
+        runBlocking { tokens.save(tokenResponse(access = "access-jwt", refresh = "refresh-jwt"), persist = true) }
 
         assertEquals("Bearer access-jwt", sentRequest().header("Authorization"))
     }
